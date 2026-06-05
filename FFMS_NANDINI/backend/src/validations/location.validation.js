@@ -8,7 +8,7 @@ const singleLocationSchema = z.object({
   heading: z.number().nullable().optional(),
   altitude: z.number().nullable().optional(),
   batteryLevel: z.number().nullable().optional(),
-  isMoving: z.boolean().default(true),
+  isMoving: z.boolean().default(true).optional(),
   recordedAt: z.string().datetime()
 });
 

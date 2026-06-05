@@ -89,6 +89,11 @@ export function SocketInitializer() {
       toast(msg, { icon: "💤" });
     });
 
+    // Make socket instance available globally for components that need to listen to events directly
+    if (typeof window !== "undefined") {
+      (window as any).ffmsSocket = newSocket;
+    }
+
     newSocket.on("connect_error", (err) => {
       console.warn("Socket connect error:", err.message);
     });
@@ -97,6 +102,9 @@ export function SocketInitializer() {
 
     return () => {
       newSocket.disconnect();
+      if (typeof window !== "undefined") {
+        (window as any).ffmsSocket = null;
+      }
     };
   }, [dispatch, token]);
 
