@@ -112,36 +112,33 @@ export default function PlaybackMap({
       }
 
       // Filter out invalid coordinates to prevent NaN errors
-      const validRoute = route.filter(pt => 
-        typeof pt.lat === 'number' && typeof pt.lng === 'number' && 
-        !isNaN(pt.lat) && !isNaN(pt.lng) && 
-        (pt.lat !== 0 || pt.lng !== 0)
-      );
+      const validRoute = route.filter(pt => {
+        const lat = Number(pt.lat);
+        const lng = Number(pt.lng);
+        return !isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0);
+      });
 
       // To prevent "star" GPS drift patterns when idle, we exclude purely idle points from the polyline path
-      // And we use the Haversine formula to filter out "saves near by location" jitter (points < 50m apart)
+      // And we use the Haversine formula to filter out "saves near by location" jitter (points < 10m apart)
       const movingRoute = [];
       if (validRoute.length > 0) {
         movingRoute.push(validRoute[0]); // Always keep start point
         for (let i = 1; i < validRoute.length; i++) {
           const pt = validRoute[i];
-          const speedVal = parseFloat(pt.speed) || 0;
-          // Filter out slow/walking points (< 4.8 km/h) to strictly snap to driving roads
-          if (pt.status === "Idle" || speedVal < 4.8) continue;
           
           const prev = movingRoute[movingRoute.length - 1];
           // Calculate distance in meters
           const R = 6371e3; // metres
-          const lat1 = prev.lat * Math.PI/180, lat2 = pt.lat * Math.PI/180;
-          const deltaLat = (pt.lat - prev.lat) * Math.PI/180;
-          const deltaLng = (pt.lng - prev.lng) * Math.PI/180;
+          const lat1 = Number(prev.lat) * Math.PI/180, lat2 = Number(pt.lat) * Math.PI/180;
+          const deltaLat = (Number(pt.lat) - Number(prev.lat)) * Math.PI/180;
+          const deltaLng = (Number(pt.lng) - Number(prev.lng)) * Math.PI/180;
           const a = Math.sin(deltaLat/2) * Math.sin(deltaLat/2) +
                     Math.cos(lat1) * Math.cos(lat2) *
                     Math.sin(deltaLng/2) * Math.sin(deltaLng/2);
           const dist = R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
 
-          // Only add point if they moved more than 50 meters
-          if (dist > 50) {
+          // Only add point if they moved more than 10 meters, or if they are explicitly marked as moving by the mobile client.
+          if (dist > 10 || pt.status === "Moving") {
             movingRoute.push(pt);
           }
         }
@@ -187,7 +184,7 @@ export default function PlaybackMap({
                 const step = Math.ceil((routeToDraw.length - 2) / 20);
                 const vias = [];
                 for (let i = 1; i < routeToDraw.length - 1; i += step) {
-                  vias.push(`${routeToDraw[i].lat},${routeToDraw[i].lng}`);
+                  vias.push(`${routeToDraw[i].lat},${routeToDraw[i].lng}`); // Mappls is lat,lng
                 }
                 viaPoints = vias.join(";");
               }
@@ -250,7 +247,7 @@ export default function PlaybackMap({
                 sampled.push(routeToDraw[routeToDraw.length - 1]);
               }
 
-              const coordsStr = sampled.map(p => `${p.lng},${p.lat}`).join(";");
+              const coordsStr = sampled.map(p => `${p.lng},${p.lat}`).join(";"); // OSRM is lng,lat
               // Use Route API (Match API requires dense timestamps which we lack)
               const baseUrl = process.env.NEXT_PUBLIC_OSRM_URL || "https://router.project-osrm.org/route/v1/driving";
               const routeUrl = baseUrl.replace('/match/', '/route/');

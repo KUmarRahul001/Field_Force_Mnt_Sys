@@ -52,8 +52,34 @@ export default function MapPage() {
 
     if (employeesFromRedux.length > 0) {
       fetchLiveLocations();
-      const interval = setInterval(fetchLiveLocations, 10000);
-      return () => clearInterval(interval);
+
+      const socket = (window as any).ffmsSocket;
+
+      if (socket) {
+        const handleLocationUpdate = (data: any) => {
+          setEmployees(prev => prev.map(emp => {
+            if (emp.id === data.userId) {
+              return {
+                ...emp,
+                lat: data.latitude,
+                lng: data.longitude,
+                status: "active"
+              };
+            }
+            return emp;
+          }));
+        };
+
+        socket.on('location:update', handleLocationUpdate);
+
+        return () => {
+          socket.off('location:update', handleLocationUpdate);
+        };
+      } else {
+        // Fallback if socket is not available immediately
+        const interval = setInterval(fetchLiveLocations, 10000);
+        return () => clearInterval(interval);
+      }
     } else {
       setEmployees(employeesFromRedux);
     }
